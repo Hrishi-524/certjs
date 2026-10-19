@@ -1,13 +1,13 @@
-import { webhookQueue } from "@certjs/queue";
+import { zipQueue } from "@certjs/queue";
 
-export async function enqueueWebhookQueue(batchJobId: string ) {
-    await webhookQueue.add(
-        "webhook_job",
+export async function enqueueZipQueue(batchJobId: string) {
+    await zipQueue.add(
+        "zip",
         {
             batchJobId
         },
         {
-            jobId: `webhook-${batchJobId}`,
+            jobId: `zip-${batchJobId}`,
             attempts: 3,
             backoff: {
                 type: "exponential",

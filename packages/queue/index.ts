@@ -21,10 +21,6 @@ export const webhookQueue = new Queue("webhook", {
     connection,
 });
 
-export const batchQueue = new Queue("batch", {
-    connection,
-});
-
 export const zipQueue = new Queue("zip", {
     connection,
 });

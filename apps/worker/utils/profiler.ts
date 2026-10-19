@@ -3,8 +3,9 @@ import { writeBatchLog } from "./logger";
 
 export type WorkerName =
     | "CertificateWorker"
-    | "FinalizerWorker"
-    | "WebhookWorker";
+    | "ZipWorker"
+    | "WebhookWorker"
+    | "EmailWorker";
 
 export type ProfilerLevel =
     | "minimal"
@@ -29,7 +30,9 @@ const currentLevel: ProfilerLevel =
 export const OPERATION_LEVEL = {
     // Minimal
     "Total Worker": "minimal",
-    "Total Finalizer": "minimal",
+    "Total Zipper": "minimal",
+    "Total Email": "minimal",
+    "Total Webhook": "minimal",
 
     // Normal
     "Template Fetch": "normal",

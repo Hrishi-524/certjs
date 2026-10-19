@@ -8,7 +8,7 @@ export const placeholderTypeEnum = pgEnum("placeholder_type", ["text", "image", 
 
 export const jobTypeEnum = pgEnum("job_type", ["CERTIFICATE_BATCH"])
 
-export const jobStatusEnum = pgEnum("job_status", ["pending", "processing", "completed", "failed"])
+export const jobStatusEnum = pgEnum("job_status", ["pending", "processing", "completed", "failed", "zipping"])
 
 export const placeholderStartergyEnum = pgEnum("placeholder_startergy", ["shrink", "ellipsis", "wrap"])
 

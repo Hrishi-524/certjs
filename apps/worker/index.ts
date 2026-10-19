@@ -31,16 +31,16 @@ import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { renderCertificate } from "@certjs/core/render-engine"
 import { documents, jobs, templates, placeholders } from "@certjs/db/schema"
-import fetchFileBuffer from "./fetch-file-buffer";
+import fetchFileBuffer from "./store/fetch-file-buffer";
 import { db } from "@certjs/db"
 import { or, and, eq } from "drizzle-orm";
-import { uploadGeneratedCertificate } from "./upload-rendered-document";
+import { uploadGeneratedCertificate } from "./store/upload-rendered-document";
 import { sql } from "drizzle-orm";
-import "./finalizer-worker"
+import "./zipper/zip-worker"
 import "./webhook-worker"
 import { Profiler } from "./utils/profiler";
 import { getTemplate, removeTemplate, setTemplate } from "./utils/template-cache";
-import { cacheRenderedCertificate } from "./utils/finalizer-buffer-cache";
+import { cacheRenderedCertificate } from "./utils/job-buffer-cache";
 import { enqueueDeliveryQueue } from "./queues/delivery-queue";
 
 const connection = new IORedis(process.env.REDIS_URL!, {
@@ -48,12 +48,12 @@ const connection = new IORedis(process.env.REDIS_URL!, {
 });
 
 export const worker = new Worker( "certificates", async (job) => {
-    const { document_id } = job.data;
+    const { documentId } = job.data;
 
     // 1. Ideompotency
     const claimed = await db.update(documents).set({ status: "processing" }).where(
         and(
-            eq(documents.id, document_id),
+            eq(documents.id, documentId),
             or(
                 eq(documents.status, "pending"),
                 eq(documents.status, "failed")
@@ -68,7 +68,7 @@ export const worker = new Worker( "certificates", async (job) => {
     }
     
     // 2. Database Extractions
-    const [batchJob] = await db.select().from(jobs).where(eq(jobs.id, document.job_id));
+    const [batchJob] = await db.select().from(jobs).where(eq(jobs.id, document.jobId));
     
     if(!batchJob) {
         throw new Error("Job not found")
@@ -91,42 +91,42 @@ export const worker = new Worker( "certificates", async (job) => {
         worker: "CertificateWorker",
         operation: "Total Worker",
         batchJobId: batchJob.id,
-        documentId: document_id,
+        documentId: documentId,
     });
     
-    const [template] = await db.select().from(templates).where(eq(templates.id, batchJob.template_id));
+    const [template] = await db.select().from(templates).where(eq(templates.id, batchJob.templateId));
     
     if(!template) {
         throw new Error("Template not found")
     }
     
-    const placeholderDefinations = await db.select().from(placeholders).where(eq(placeholders.template_id, template.id));
+    const placeholderDefinations = await db.select().from(placeholders).where(eq(placeholders.templateId, template.id));
 
     const formattedPlaceholders = placeholderDefinations.map(p => ({
         ...p,
         x: Number(p.x),
         y: Number(p.y),
         width: Number(p.width),
-        min_font_size:  p.min_font_size ? Number(p.min_font_size) : null,
+        minFontSize:  p.minFontSize ? Number(p.minFontSize) : null,
     }));
 
     try {
         // 3. Get the Template Buffer from storage/cache
-        if(template.s3_url === null) {
-            throw new Error("Template has no associated buffer URL");
+        if(template.storageKey === null) {
+            throw new Error("Template has no associated buffer key");
         }
 
         const templateProfiler = new Profiler({
             worker: "CertificateWorker",
             operation: "Template Fetch",
             batchJobId: batchJob.id,
-            documentId: document_id
+            documentId: documentId
         });
 
         let templatePromise = getTemplate(template.id);
 
         if (!templatePromise) {
-            templatePromise = fetchFileBuffer(template.s3_url, "CertificateWorker")
+            templatePromise = fetchFileBuffer(template.storageKey)
                 .catch(err => {
                     removeTemplate(template.id);
                     throw err;
@@ -142,7 +142,7 @@ export const worker = new Worker( "certificates", async (job) => {
         templateProfiler.end();
 
         // 4. Generate certificate
-        const recipientRecord = document.recipient_data;
+        const recipientRecord = document.recipientData;
 
         const input = {
             templateBuffer,
@@ -154,7 +154,7 @@ export const worker = new Worker( "certificates", async (job) => {
             worker: "CertificateWorker",
             operation: "Render",
             batchJobId: batchJob.id,
-            documentId: document_id
+            documentId: documentId
         });
 
         const renderedBuffer = await renderCertificate(input);
@@ -163,39 +163,36 @@ export const worker = new Worker( "certificates", async (job) => {
 
         cacheRenderedCertificate(
             batchJob.id,
-            document_id,
-            {
-                name: `${document_id}.png`,
-                buffer: renderedBuffer
-            }
+            documentId,
+            renderedBuffer
         );
         
         const uploadProfiler = new Profiler({
             worker: "CertificateWorker",
             operation: "Upload Certificate",
             batchJobId: batchJob.id,
-            documentId: document_id
+            documentId: documentId
         });
 
-        const response = await uploadGeneratedCertificate(
+        const key = await uploadGeneratedCertificate(
             renderedBuffer,
-            document_id
+            documentId
         );
 
         uploadProfiler.end();
         
         // 5. Update Database
         await db.update(documents).set({ 
-            s3_url: response.url, 
+            storageKey: key, 
             status: "completed" 
-        }).where(eq(documents.id, document_id));
+        }).where(eq(documents.id, documentId));
 
         await db.update(jobs).set({
-            processed_count: sql`${jobs.processed_count} + 1`
+            processedCount: sql`${jobs.processedCount} + 1`
         }).where(eq(jobs.id, batchJob.id));
 
         // 6. Enqueue for delivery
-        await enqueueDeliveryQueue(document_id, batchJob.id);
+        await enqueueDeliveryQueue(documentId, batchJob.id);
 
     } catch (error) {
 
@@ -210,12 +207,12 @@ export const worker = new Worker( "certificates", async (job) => {
                     status: "failed",
                     error: String(error)
                 })
-                .where(eq(documents.id, document_id));
+                .where(eq(documents.id, documentId));
 
             await db.update(jobs)
                 .set({
-                    last_error: String(error),
-                    failed_count: sql`${jobs.failed_count} + 1`
+                    lastError: String(error),
+                    failedCount: sql`${jobs.failedCount} + 1`
                 })
                 .where(eq(jobs.id, batchJob.id));
         }
