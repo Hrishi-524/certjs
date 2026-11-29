@@ -33,6 +33,11 @@ const statusConfig = {
         description: "Certificates are currently being rendered.",
         icon: Loading03Icon,
     },
+    zipping: {
+        title: "Packaging ZIP archive",
+        description: "Generated certificates are being packaged into a ZIP.",
+        icon: Loading03Icon,
+    },
     completed: {
         title: "Generation completed",
         description: "All certificates were generated successfully.",

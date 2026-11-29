@@ -24,12 +24,12 @@ export const JobSemanticsSchema = z.object({
     deliveries: z.array(DeliverySchema),
     identification: z.object({
         fields: z.array(z.string()),
-        separator: z.string(),
-        case: z.enum(["lower", "upper", "preserve"]),
-        collision: z.enum(["prefix", "suffix"]),
-        docId: z.boolean(),
+        separator: z.string().default(" "),
+        case: z.enum(["lower", "upper", "preserve"]).default("preserve"),
+        collision: z.enum(["prefix", "suffix"]).default("suffix"),
+        docId: z.boolean().default(false),
     }),
-    dashboardPersistence: z.boolean(),
+    dashboardPersistence: z.boolean().default(false),
 });
 
 export const CreateJobSchema = z.object({

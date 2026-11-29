@@ -34,5 +34,6 @@ export type EmailInput = {
     subject: string | null,
     body: string | null,
     attachmentKey: string,
+    attachmentFilename?: string,
     replacements: Entry[] | null
 }

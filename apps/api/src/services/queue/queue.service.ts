@@ -4,16 +4,16 @@ import { db } from "@certjs/db";
 import { eq } from "drizzle-orm";
 import { jobs } from "@certjs/db/schema";
 
-export async function enqueueDocument(documents: Document[], jobId: string) {
+export async function enqueueDocument(documents: Document[], jobId: string, retryAttempt?: number) {
     try {
         await Promise.all(documents.map(doc =>
                 certificateQueue.add(
                     "generate_document",
                     {
-                        document_id: doc.id
+                        documentId: doc.id
                     },
                     {
-                        jobId: `document-${doc.id}`,
+                        jobId: retryAttempt ? `document-${doc.id}-retry-${retryAttempt}` : `document-${doc.id}`,
                         attempts: 3,
                         backoff: {
                             type: "exponential",

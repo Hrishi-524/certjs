@@ -37,6 +37,10 @@ const statusConfig = {
         label: "Processing",
         icon: Loading03Icon,
     },
+    zipping: {
+        label: "Zipping",
+        icon: Loading03Icon,
+    },
     completed: {
         label: "Completed",
         icon: TaskDone01Icon,

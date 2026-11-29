@@ -1,6 +1,6 @@
 import type { Document } from "./documents.types";
 
-export type JobStatus = "pending" | "processing" | "completed" | "failed";
+export type JobStatus = "pending" | "processing" | "zipping" | "completed" | "failed";
 
 export type RecipientValue = string | number;
 
@@ -101,9 +101,9 @@ export type GetBatchJobStatusResponse = {
         retryCount: number;
         maxRetries: number;
         failedAt: Date | null;
+        needsZip: boolean;
         presignedZipUrl: string | null;
-        webhookUrl: string | null;
-        webhookSecret: string | null;
+        semantics: JobSemantics | null;
         createdAt: Date;
         completedAt: Date | null;
     }
@@ -112,7 +112,7 @@ export type GetBatchJobStatusResponse = {
 export type JobSummary = {
     id: string;
 
-    status: "pending" | "processing" | "completed" | "failed";
+    status: JobStatus;
 
     totalCount: number;
     processedCount: number;
@@ -142,9 +142,7 @@ export type ListBatchJobDocumentsResponse = {
 
 export type RetryFailedDocumentsResponse = {
     message: "Job queued for retry";
-    retryCount: {
-        retriedCount: number;
-    }
+    retryCount: number;
 }
 
 export type DownloadBatchJobDocumentsResponse = {

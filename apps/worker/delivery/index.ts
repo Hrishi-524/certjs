@@ -5,9 +5,9 @@ import { documents, jobs } from "@certjs/db/schema"
 import { eq } from "drizzle-orm";
 import { enqueueWebhookQueue } from "../queues/webhook-queue";
 import { enqueueEmailQueue } from "../queues/email-queue";
-import { enqueueZipQueue } from "../queues/zip-queue";
 import { EmailInput, Entry, WebhookInput } from "../types";
-import { JobSemantics } from "../../../packages/db/dist/types";
+import type { JobSemantics } from "@certjs/db/types";
+import { buildCertificateFilename } from "../utils/file-naming";
 
 const connection = new IORedis(process.env.REDIS_URL!, {
     maxRetriesPerRequest: null,
@@ -33,36 +33,44 @@ export const DeliveryWorker = new Worker("delivery", async (job) => {
         throw new Error("Document has no storage key");
     }
 
-    const semantics = batchJob?.semantics as JobSemantics; // because db feild is unknown type
+    const semantics = batchJob?.semantics as JobSemantics | null; // because db feild is unknown type
 
-    for(const delivery of semantics!.deliveries) {
-        if(delivery.scope === "batch") {
-            if(batchJob.processedCount + batchJob.failedCount === batchJob.totalCount) {
-                enqueueZipQueue(jobId);
-            }
+    if (!semantics || !semantics.deliveries || semantics.deliveries.length === 0) {
+        return;
+    }
+
+    for(const delivery of semantics.deliveries) {
+        if(delivery.scope !== "recipient") {
+            continue;
         }
 
-        else if(delivery.channel === "email") {
+        if(delivery.channel === "email") {
             for(const mailFeild of delivery.destination) {
                 // sender, reciver, subject, body, attachment
-                const mail = recipientData[mailFeild] as string
+                const mail = recipientData[mailFeild] as string;
+                if (!mail) continue;
 
-                const text = delivery.content?.body;
+                const subjectText = delivery.content?.subject ?? "";
+                const bodyText = delivery.content?.body ?? "";
                 
-                let replacements: Entry[] = [];
+                const regex = /\{\{(.*?)\}\}/g;
+                const replacementFields = new Set<string>();
 
-                if(text) {
-                    const regex = /\{\{(.*?)\}\}/g;
-
-                    const replacementFeilds = [...text.matchAll(regex)].map(match => match[1].trim())
-                    const entry: Entry = {}
-                    for(const feild of replacementFeilds) {
-                        entry[feild] = recipientData[feild];
+                for (const text of [subjectText, bodyText]) {
+                    if (text) {
+                        for (const match of text.matchAll(regex)) {
+                            replacementFields.add(match[1].trim());
+                        }
                     }
-
-                    replacements.push(entry);
                 }
 
+                const entry: Entry = {};
+                for (const field of replacementFields) {
+                    if (field in recipientData) {
+                        entry[field] = recipientData[field];
+                    }
+                }
+                const replacements: Entry[] = [entry];
 
                 const input: EmailInput = {
                     sender: delivery.content?.sender ?? null,
@@ -70,22 +78,30 @@ export const DeliveryWorker = new Worker("delivery", async (job) => {
                     subject: delivery.content?.subject ?? null,
                     body: delivery.content?.body ?? null,
                     attachmentKey: document.storageKey,
+                    attachmentFilename: buildCertificateFilename(
+                        recipientData,
+                        semantics.identification,
+                        document.id,
+                    ),
                     replacements: replacements
-                }
+                };
 
-                enqueueEmailQueue(input, documentId)
+                await enqueueEmailQueue(input, documentId);
             }
         }
 
         else if(delivery.channel === "webhook") {
             for(const webhookFeild of delivery.destination) {
+                const webhookUrl = recipientData[webhookFeild] as string;
+                if (!webhookUrl) continue;
+
                 const input: WebhookInput = {
-                    webhook : recipientData[webhookFeild] as string,
+                    webhook: webhookUrl,
                     attachmentKey: document.storageKey
-                }
+                };
 
                 // attachment, webhook
-                enqueueWebhookQueue(input, documentId)
+                await enqueueWebhookQueue(input, documentId);
             }
         }
     }

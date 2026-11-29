@@ -1,4 +1,5 @@
 // types/dashboard.types.ts
+import type { JobStatus } from "./jobs.types";
 
 /*
 Entire reference structure for DashboardResponse :-
@@ -68,7 +69,7 @@ export type DashboardSetup = {
 
 export type DashboardJob = {
     id: string;
-    status: "pending" | "processing" | "completed" | "failed";
+    status: JobStatus;
     processedCount: number;
     totalCount: number;
     failedCount: number;

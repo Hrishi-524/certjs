@@ -12,7 +12,7 @@ export function useBatchJob(jobId: string) {
         refetchInterval: (query) => {
             const status = query.state.data?.status;
 
-            return status === "processing" || status === "pending" ? 1000 : false;
+            return status === "processing" || status === "pending" || status === "zipping" ? 1000 : false;
         },
     });
 }

@@ -7,7 +7,8 @@
         "dev": "nodemon --exec tsx index.ts",
         "build": "tsc",
         "start": "node dist/index.js",
-        "benchmark:s3": "tsx scripts/s3-benchmark.ts"
+        "benchmark:s3": "tsx scripts/s3-benchmark.ts",
+        "test:e2e": "AWS_S3_BUCKET=certjs-test-bucket AWS_REGION=us-east-1 REDIS_URL=redis://127.0.0.1:6379 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/certjs RESEND_MOCK=true NODE_ENV=test tsx scripts/test-pipeline-e2e.ts"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1023.0",

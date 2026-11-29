@@ -10,6 +10,13 @@ import fetchFileBuffer from "#app/utils/fetch-file-buffer"
 import{ renderCertificate} from "@certjs/core/render-engine"
 import { storage } from "@certjs/storage";
 import { validate } from "./validate.service.js";
+import type { JobSemantics } from "@certjs/db/types";
+
+/** Determine whether a batch job requires ZIP creation (dashboard persistence or batch-scoped delivery). */
+export function shouldCreateZip(semantics: JobSemantics | null | undefined): boolean {
+    if (!semantics) return true;
+    return Boolean(semantics.dashboardPersistence) || Boolean(semantics.deliveries?.some((d) => d.scope === "batch"));
+}
 
 export async function createBatchJobService(params: CreateJobParams) {
     // 1. Validate template exists
@@ -123,7 +130,9 @@ export async function getJobStatusService(jobId: string, userId: string): Promis
         throw new NotFoundError("Job with given jobId not found")
     }
 
-    if(job.status === "completed" && !job.zipKey) {
+    const needsZip = shouldCreateZip(job.semantics);
+
+    if(job.status === "completed" && needsZip && !job.zipKey) {
         throw new InternalServerError("Job is completed but zipKey is missing")
     }
 
@@ -145,6 +154,7 @@ export async function getJobStatusService(jobId: string, userId: string): Promis
             retryCount: job.retryCount,
             maxRetries: job.maxRetries,
             failedAt: job.failedAt,
+            needsZip,
             presignedZipUrl: presignedZipUrl,
             semantics: job.semantics,
             createdAt: job.createdAt,
@@ -236,6 +246,10 @@ export async function getZip(jobId: string, userId: string) {
         throw new NotFoundError("Job not found")
     }
 
+    if (job.status === "completed" && !shouldCreateZip(job.semantics)) {
+        throw new BadRequestError("ZIP archive is not available for this job (dashboardPersistence is disabled and no batch delivery configured)");
+    }
+
     if(job.status !== "completed" || !job.zipKey) {
         return undefined
     }
@@ -276,13 +290,16 @@ export async function retryJobService(jobId: string, userId: string) {
         )
     );
 
+    const nextRetryCount = job.retryCount + 1;
+
     await db.update(jobs).set({
         status: "processing",
         lastError: null,
+        retryCount: nextRetryCount,
         failedCount: sql`${jobs.failedCount} - ${failedDocs.length}`
     }).where(eq(jobs.id, jobId));
 
-    await enqueueDocument(failedDocs, jobId);
+    await enqueueDocument(failedDocs, jobId, nextRetryCount);
 
     return {
         retriedCount: failedDocs.length

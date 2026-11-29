@@ -27,21 +27,53 @@
  * certificate artifacts and performance optimization.
 */
 
+import "dotenv/config";
 import { Worker } from "bullmq";
 import IORedis from "ioredis";
 import { renderCertificate } from "@certjs/core/render-engine"
 import { documents, jobs, templates, placeholders } from "@certjs/db/schema"
+import type { JobSemantics } from "@certjs/db/types";
 import fetchFileBuffer from "./store/fetch-file-buffer";
 import { db } from "@certjs/db"
 import { or, and, eq } from "drizzle-orm";
 import { uploadGeneratedCertificate } from "./store/upload-rendered-document";
 import { sql } from "drizzle-orm";
-import "./zipper/zip-worker"
-import "./webhook-worker"
 import { Profiler } from "./utils/profiler";
 import { getTemplate, removeTemplate, setTemplate } from "./utils/template-cache";
 import { cacheRenderedCertificate } from "./utils/job-buffer-cache";
 import { enqueueDeliveryQueue } from "./queues/delivery-queue";
+import { enqueueZipQueue } from "./queues/zip-queue";
+import { zipWorker } from "./zipper/index";
+import { webhookWorker } from "./webhook-worker";
+import { DeliveryWorker } from "./delivery/index";
+import { mailWorker } from "./mailer/index";
+
+export { zipWorker, webhookWorker, DeliveryWorker, mailWorker };
+
+/** Determine whether a batch job requires ZIP creation (dashboard persistence or batch-scoped delivery). */
+export function shouldCreateZip(semantics: JobSemantics | null | undefined): boolean {
+    if (!semantics) return true;
+    return Boolean(semantics.dashboardPersistence) || Boolean(semantics.deliveries?.some((d) => d.scope === "batch"));
+}
+
+async function finalizeBatchIfComplete(
+    batchJobId: string,
+    counts: { processedCount: number; failedCount: number; totalCount: number } | undefined,
+    needsZip: boolean
+): Promise<void> {
+    if (!counts || counts.processedCount + counts.failedCount !== counts.totalCount) {
+        return;
+    }
+
+    if (needsZip) {
+        await enqueueZipQueue(batchJobId);
+    } else {
+        await db.update(jobs).set({
+            status: "completed",
+            completedAt: new Date()
+        }).where(eq(jobs.id, batchJobId));
+    }
+}
 
 const connection = new IORedis(process.env.REDIS_URL!, {
     maxRetriesPerRequest: null,
@@ -110,6 +142,9 @@ export const worker = new Worker( "certificates", async (job) => {
         minFontSize:  p.minFontSize ? Number(p.minFontSize) : null,
     }));
 
+    const semantics = batchJob.semantics as JobSemantics | null;
+    const needsZip = shouldCreateZip(semantics);
+
     try {
         // 3. Get the Template Buffer from storage/cache
         if(template.storageKey === null) {
@@ -161,11 +196,13 @@ export const worker = new Worker( "certificates", async (job) => {
 
         renderProfiler.end();
 
-        cacheRenderedCertificate(
-            batchJob.id,
-            documentId,
-            renderedBuffer
-        );
+        if (needsZip) {
+            cacheRenderedCertificate(
+                batchJob.id,
+                documentId,
+                renderedBuffer
+            );
+        }
         
         const uploadProfiler = new Profiler({
             worker: "CertificateWorker",
@@ -187,12 +224,22 @@ export const worker = new Worker( "certificates", async (job) => {
             status: "completed" 
         }).where(eq(documents.id, documentId));
 
-        await db.update(jobs).set({
+        const [updatedJob] = await db.update(jobs).set({
             processedCount: sql`${jobs.processedCount} + 1`
-        }).where(eq(jobs.id, batchJob.id));
+        }).where(eq(jobs.id, batchJob.id)).returning({
+            id: jobs.id,
+            processedCount: jobs.processedCount,
+            failedCount: jobs.failedCount,
+            totalCount: jobs.totalCount
+        });
 
-        // 6. Enqueue for delivery
-        await enqueueDeliveryQueue(documentId, batchJob.id);
+        // 6. Check if batch is complete -> trigger ZipWorker or mark completed directly
+        await finalizeBatchIfComplete(batchJob.id, updatedJob, needsZip);
+
+        // 7. Enqueue for streaming recipient-scoped delivery immediately
+        if (semantics?.deliveries?.some((d) => d.scope === "recipient")) {
+            await enqueueDeliveryQueue(documentId, batchJob.id);
+        }
 
     } catch (error) {
 
@@ -209,17 +256,46 @@ export const worker = new Worker( "certificates", async (job) => {
                 })
                 .where(eq(documents.id, documentId));
 
-            await db.update(jobs)
+            const [failedJob] = await db.update(jobs)
                 .set({
                     lastError: String(error),
                     failedCount: sql`${jobs.failedCount} + 1`
                 })
-                .where(eq(jobs.id, batchJob.id));
-        }
+                .where(eq(jobs.id, batchJob.id))
+                .returning({
+                    id: jobs.id,
+                    processedCount: jobs.processedCount,
+                    failedCount: jobs.failedCount,
+                    totalCount: jobs.totalCount
+                });
 
+            await finalizeBatchIfComplete(batchJob.id, failedJob, needsZip);
+        }
 
         throw error; 
     } finally {
         workerProfiler.end();
     }
 }, { connection, concurrency: 5 });
+
+export async function closeAllWorkers() {
+    await Promise.allSettled([
+        worker.close(),
+        zipWorker.close(),
+        DeliveryWorker.close(),
+        mailWorker.close(),
+        webhookWorker.close(),
+        connection.quit(),
+    ]);
+}
+
+if (process.env.NODE_ENV !== "test") {
+    const handleShutdown = async (signal: string) => {
+        console.log(`\nReceived ${signal}, shutting down all workers gracefully...`);
+        await closeAllWorkers();
+        process.exit(0);
+    };
+
+    process.on("SIGINT", () => handleShutdown("SIGINT"));
+    process.on("SIGTERM", () => handleShutdown("SIGTERM"));
+}
