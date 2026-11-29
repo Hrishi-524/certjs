@@ -42,6 +42,11 @@ const statusConfig = {
         icon: Loading03Icon,
         variant: "default",
     },
+    zipping: {
+        label: "Zipping",
+        icon: Loading03Icon,
+        variant: "default",
+    },
     completed: {
         label: "Completed",
         icon: CheckmarkCircle02Icon,

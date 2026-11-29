@@ -89,7 +89,7 @@ function PlaygroundPage({ templateId }: PlaygroundPageProps) {
             idempotencyKey: crypto.randomUUID(),
         });
 
-        // router.push(`/dashboard/jobs/${job.jobId}`);
+        router.push(`/dashboard/jobs/${job.jobId}`);
     }
     
     const handleNext = async () => {

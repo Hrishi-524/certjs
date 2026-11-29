@@ -29,7 +29,7 @@ export default function JobPage({ jobId }: { jobId: string }) {
 
             <JobStatistics job={job} />
 
-            {isCompleted && (
+            {isCompleted && job.meta.presignedZipUrl && (
                 <DownloadCard job={job} />
             )}
             

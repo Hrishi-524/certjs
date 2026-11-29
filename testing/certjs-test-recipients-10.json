@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Aarav Sharma",
+    "email": "sp3567208@eng.rizvi.edu.in",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-001"
+  },
+  {
+    "name": "Ananya Patel",
+    "email": "sp3567208@eng.rizvi.edu.in",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-002"
+  },
+  {
+    "name": "Ishaan Mehta",
+    "email": "sp3567208@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-003"
+  },
+  {
+    "name": "Diya Desai",
+    "email": "sp3567208@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-004"
+  },
+  {
+    "name": "Kabir Shah",
+    "email": "hrishi.patil.on@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-005"
+  },
+  {
+    "name": "Meera Iyer",
+    "email": "hrishi.patil.on@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-006"
+  },
+  {
+    "name": "Reyansh Kulkarni",
+    "email": "hrishi.patil.main@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-007"
+  },
+  {
+    "name": "Saanvi Joshi",
+    "email": "hrishi.patil.main@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-008"
+  },
+  {
+    "name": "Saanvi Joshi",
+    "email": "hrishi.patil.techtroop@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-009"
+  },
+  {
+    "name": "Riya Kapoor",
+    "email": "hrishi.patil.techtroop@gmail.com",
+    "course": "Web Development",
+    "date": "2026-11-28",
+    "certificateId": "CERT-2026-010"
+  }
+]

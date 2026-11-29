@@ -8,11 +8,12 @@ import fetchFileBuffer from "../store/fetch-file-buffer";
 import { uploadZip } from "../store/upload-zip";
 import { enqueueWebhookQueue } from "../queues/webhook-queue";
 import { enqueueEmailQueue } from "../queues/email-queue";
-import "../webhook-worker"
 import pLimit from "p-limit";
 import { Profiler } from "../utils/profiler";
 import { getBatchBuffers, clearBatchBuffers } from "../utils/job-buffer-cache";
-import { JobSemantics } from "../../../packages/db/dist/types";
+import { createZipFilenameResolver } from "../utils/file-naming";
+import type { JobSemantics } from "@certjs/db/types";
+import type { Semantics } from "../types";
 import { EmailInput, WebhookInput } from "../types";
 
 const connection = new IORedis(process.env.REDIS_URL!, {
@@ -21,7 +22,7 @@ const connection = new IORedis(process.env.REDIS_URL!, {
 
 const limit = pLimit(5);
 
-export const zipWorker = new Worker("zipper", async (job) => {
+export const zipWorker = new Worker("zip", async (job) => {
 
     const { batchJobId } = job.data
 
@@ -87,10 +88,18 @@ export const zipWorker = new Worker("zipper", async (job) => {
             batchJobId
         });
 
-        const docFiles = await Promise.all(
-            completedDocs.map(doc =>
-                limit(async () => {
+        const batchSemantics = batchJob?.semantics as JobSemantics | null;
+        const resolveZipFilename = createZipFilenameResolver(batchSemantics?.identification);
+        const sortedDocs = [...completedDocs].sort((a, b) => {
+            const timeDiff = a.createdAt.getTime() - b.createdAt.getTime();
+            return timeDiff !== 0 ? timeDiff : a.id.localeCompare(b.id);
+        });
 
+        const docFiles = await Promise.all(
+            sortedDocs.map((doc) => {
+                const entryName = resolveZipFilename(doc.recipientData, doc.id);
+
+                return limit(async () => {
                     if (!doc.storageKey)
                         throw new Error("Doc not finished");
 
@@ -99,7 +108,7 @@ export const zipWorker = new Worker("zipper", async (job) => {
                     if (cached) {
                         console.log(`CACHE HIT: document ${doc.id} fetched from cache`);
                         return {
-                            name: `${doc.id}.png`,
+                            name: entryName,
                             buffer: cached
                         };
                     } else {
@@ -108,12 +117,12 @@ export const zipWorker = new Worker("zipper", async (job) => {
                         const buffer = await fetchFileBuffer(doc.storageKey);
 
                         return {
-                            name: `${doc.id}.png`,
+                            name: entryName,
                             buffer
                         };
                     }
-                })
-            )
+                });
+            })
         );
         
         downloadProfiler.end();
@@ -149,30 +158,32 @@ export const zipWorker = new Worker("zipper", async (job) => {
         }).where(eq(jobs.id, batchJobId))
         updateProfiler.end();
 
-        const semantics = batchJob.semantics as JobSemantics;
+        const semantics = batchJob.semantics as Semantics | null;
 
-        for(const delivery of semantics.deliveries) {
-            if(delivery.scope === "batch" && delivery.channel === "email") {
-                for(const mail of delivery.destination) {
-                    const input: EmailInput = {
-                        sender: delivery.content?.sender ?? null,
-                        reciver: mail,
-                        subject: delivery.content?.subject ?? null,
-                        body: delivery.content?.body ?? null,
-                        attachmentKey: zipKey,
-                        replacements: delivery.content?.data ?? null
+        if (semantics?.deliveries) {
+            for(const delivery of semantics.deliveries) {
+                if(delivery.scope === "batch" && delivery.channel === "email") {
+                    for(const mail of delivery.destination) {
+                        const input: EmailInput = {
+                            sender: delivery.content?.sender ?? null,
+                            reciver: mail,
+                            subject: delivery.content?.subject ?? null,
+                            body: delivery.content?.body ?? null,
+                            attachmentKey: zipKey,
+                            replacements: delivery.content?.data ?? null
+                        }
+                        
+                        await enqueueEmailQueue(input, batchJobId);
                     }
-                    
-                    enqueueEmailQueue(input, batchJobId)
                 }
-            }
-            else if(delivery.scope === "batch" && delivery.channel === "webhook") {
-                for(const webhook of delivery.destination) {
-                    const input: WebhookInput = {
-                        webhook,
-                        attachmentKey: zipKey
+                else if(delivery.scope === "batch" && delivery.channel === "webhook") {
+                    for(const webhook of delivery.destination) {
+                        const input: WebhookInput = {
+                            webhook,
+                            attachmentKey: zipKey
+                        }
+                        await enqueueWebhookQueue(input, batchJobId);
                     }
-                    enqueueWebhookQueue(input, batchJobId)
                 }
             }
         }

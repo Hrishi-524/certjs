@@ -6,7 +6,14 @@ import { placeholders } from "./placeholders";
 import { jobs } from "./jobs";
 import { oauthAccounts } from "./oauth_accounts";
 import { sessions } from "./sessions";
-import { statusEnum , oauthProviderEnum } from "./enum";
+import {
+    oauthProviderEnum,
+    placeholderTypeEnum,
+    jobTypeEnum,
+    jobStatusEnum,
+    placeholderStartergyEnum,
+    placeholderTextAlignEnum,
+} from "./enum";
 
 export {
     users,
@@ -17,8 +24,12 @@ export {
     jobs,
     oauthAccounts,
     sessions,
-    statusEnum,
-    oauthProviderEnum
+    oauthProviderEnum,
+    placeholderTypeEnum,
+    jobTypeEnum,
+    jobStatusEnum,
+    placeholderStartergyEnum,
+    placeholderTextAlignEnum,
 }
 
 export const schema = {
@@ -30,6 +41,10 @@ export const schema = {
     jobs,
     oauthAccounts,
     sessions,
-    statusEnum,
-    oauthProviderEnum
+    oauthProviderEnum,
+    placeholderTypeEnum,
+    jobTypeEnum,
+    jobStatusEnum,
+    placeholderStartergyEnum,
+    placeholderTextAlignEnum,
 }

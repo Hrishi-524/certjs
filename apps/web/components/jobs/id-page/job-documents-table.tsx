@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
+import { downloadDocument } from "@/lib/api/documents";
 
 import {
     Alert02Icon,
@@ -29,7 +30,6 @@ import {
     TableRow,
 } from "@/components/shared/table";
 import { Document } from "@/types/documents.types";
-import { ListBatchJobDocumentsResponse } from "@/types/jobs.types";
 
 type JobDocumentsTableProps = {
     count: number;
@@ -64,6 +64,18 @@ const statusConfig = {
 export default function JobDocumentsTable({
     documents,
 }: JobDocumentsTableProps) {
+    const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+    async function handleDownload(documentId: string) {
+        try {
+            setDownloadingId(documentId);
+            const { presignedUrl } = await downloadDocument(documentId);
+            window.open(presignedUrl, "_blank", "noopener,noreferrer");
+        } finally {
+            setDownloadingId(null);
+        }
+    }
+
     if (documents.length === 0) {
         return (
             <Card>
@@ -150,27 +162,29 @@ export default function JobDocumentsTable({
                                     <TableCell className="text-right">
                                         {document.status ===
                                             "completed" &&
-                                        document.s3Url ? (
+                                        document.storageKey ? (
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                asChild
+                                                disabled={downloadingId === document.id}
+                                                onClick={() => handleDownload(document.id)}
                                             >
-                                                <a
-                                                    href={
-                                                        document.s3Url
+                                                <AppIcon
+                                                    icon={
+                                                        downloadingId === document.id
+                                                            ? Loading03Icon
+                                                            : Download04Icon
                                                     }
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                >
-                                                    <AppIcon
-                                                        icon={
-                                                            Download04Icon
-                                                        }
-                                                    />
+                                                    className={
+                                                        downloadingId === document.id
+                                                            ? "animate-spin"
+                                                            : ""
+                                                    }
+                                                />
 
-                                                    Download
-                                                </a>
+                                                {downloadingId === document.id
+                                                    ? "Preparing..."
+                                                    : "Download"}
                                             </Button>
                                         ) : document.status ===
                                           "failed" ? (
