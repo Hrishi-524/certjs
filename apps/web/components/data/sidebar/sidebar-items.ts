@@ -1,5 +1,6 @@
 import {
     DashboardSquare01Icon,
+    SparklesIcon,
     File01Icon,
     Task01Icon,
     Key01Icon,
@@ -22,7 +23,12 @@ export const sidebarGroups: SidebarGroup[] = [
                 title: "Home",
                 href: "/",
                 icon: Home01Icon,
-            }
+            },
+            {
+                title: "AI Assistant",
+                href: "/ai",
+                icon: SparklesIcon,
+            },
         ]
     },
     {

@@ -21,6 +21,7 @@ export const dispatchedEmails: Array<{
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const isMockMode = process.env.RESEND_MOCK === "true" || !resendApiKey || resendApiKey === "mock";
+console.log(`RESEND MOCK MODE IS ${isMockMode}`)
 const resend = !isMockMode ? new Resend(resendApiKey) : null;
 
 export const mailWorker = new Worker("email", async (job) => {

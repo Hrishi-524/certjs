@@ -41,7 +41,8 @@ export async function getAllTemplates(userId: string) {
             const presignedUrl = await storage.getSignedUrl(template.storageKey);
 
             return {
-                ...template, 
+                templateId: template.id,
+                ...template,
                 presignedUrl
             };
         })

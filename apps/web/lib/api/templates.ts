@@ -12,8 +12,11 @@ export async function uploadTemplate(input: UploadTemplateInput): Promise<Upload
 }
 
 export async function listTemplates(): Promise<ListTemplatesResponse> {
-    const { data } = await clientApi.get<ListTemplatesResponse>("/dashboard/templates")
-    return data
+    const { data } = await clientApi.get<ListTemplatesResponse>("/dashboard/templates");
+    return data.map((item) => ({
+        ...item,
+        templateId: item.templateId ?? (item as { id?: string }).id ?? "",
+    }));
 }
 
 export async function getTemplate(id: string): Promise<GetTemplateResponse> {

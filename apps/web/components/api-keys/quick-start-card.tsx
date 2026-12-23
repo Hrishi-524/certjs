@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import QuickStartTabs from "./quick-start-tabs";
 
 export default function QuickStartCard() {
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const [isCollapsed, setIsCollapsed] = useState(true);
 
     return (
         <Card className="overflow-hidden border-border/70 shadow-sm">
