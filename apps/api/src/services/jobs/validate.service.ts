@@ -1,7 +1,7 @@
 import { Placeholder } from "#app/types/placeholder-types";
 import { CreateJobParams, Entry, Semantics, ValidationIssueEntry, DeliveryContent, Delivery } from "../../types/jobs-types";
 
-export function validate(recipients: CreateJobParams["recipients"], semantics: CreateJobParams["semantics"], placeholders: Placeholder[]) {
+export function validate(recipients: Entry[], semantics: CreateJobParams["semantics"], placeholders: Placeholder[]) {
     const sanitizedData: Entry[] = [];
 
     const placeholderFields = new Set(placeholders.map((p) => p.key));

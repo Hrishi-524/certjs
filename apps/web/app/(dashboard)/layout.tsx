@@ -7,6 +7,7 @@ import useMe from "@/hooks/use-me";
 
 import { AuthProvider } from "@/contexts/auth-context";
 import { DashboardLayoutSkeleton } from "@/components/skeletons/dashboard-skeleton";
+import { AiSpotlightPill } from "@/components/ai/spotlight-pill";
 
 export default function DashboardProtectedLayout({
     children,
@@ -46,6 +47,7 @@ export default function DashboardProtectedLayout({
     return (
         <AuthProvider user={data.user}>
             {children}
+            <AiSpotlightPill />
         </AuthProvider>
     );
 }

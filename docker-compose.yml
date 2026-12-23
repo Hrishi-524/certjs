@@ -1,9 +1,11 @@
 services:
 
   redis:
-    container_name: certjs-redis
-
     image: redis:8-alpine
+
+    ports:
+      # Keep 6379 available for the normal local-terminal workflow.
+      - "6380:6379"
 
     restart: unless-stopped
 

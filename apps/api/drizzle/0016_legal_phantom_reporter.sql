@@ -1,0 +1,1 @@
+ALTER TABLE "ai_tool_calls" ADD COLUMN "thought_signature" varchar(2000);

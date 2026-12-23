@@ -43,7 +43,7 @@ export const webhookWorker = new Worker("webhook", async (job) => {
     const signature = crypto.createHmac("sha256", secret).update(signaturePayload).digest("hex");
 
     dispatchedWebhooks.push({
-        url: input.webhook,
+        url: input.webhook, //https://webhook.site/f117678e-e832-47fd-b8d8-275785e514a5
         payload,
         signature,
         timestamp

@@ -32,12 +32,23 @@ export const JobSemanticsSchema = z.object({
     dashboardPersistence: z.boolean().default(false),
 });
 
-export const CreateJobSchema = z.object({
-    templateId: z.uuid(),
-    idempotencyKey: z.string(),
-    recipients: z.array(z.record(z.string(),z.union([z.string(), z.number()]))).min(1),
-    semantics: JobSemanticsSchema,
-});
+export const CreateJobSchema = z
+    .object({
+        templateId: z.uuid(),
+        idempotencyKey: z.string(),
+        recipients: z
+            .array(z.record(z.string(), z.union([z.string(), z.number()])))
+            .min(1)
+            .optional(),
+        datasetRef: z.string().min(1).optional(),
+        semantics: JobSemanticsSchema,
+    })
+    .refine(
+        (data) => Boolean(data.recipients?.length) || Boolean(data.datasetRef),
+        {
+            message: "Either recipients or datasetRef must be provided",
+        },
+    );
 
 
 export const playgroundPreviewSchema = z.object({

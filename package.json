@@ -13,6 +13,7 @@
         "build:server": "npm run build:packages && npm run build -w @certjs/api && npm run build -w @certjs/worker",
         "build:web": "npm run build -w @certjs/web",
         "dev:api": "npm run dev -w @certjs/api",
+        "dev:mcp": "npm run dev -w @certjs/mcp",
         "dev:worker": "npm run dev -w @certjs/worker",
         "dev:web": "npm run dev -w @certjs/web",
         "lint": "npm run lint -w @certjs/api && npm run lint -w @certjs/worker && npm run lint -w @certjs/web",
@@ -22,6 +23,7 @@
         "typecheck:server": "npm run typecheck -w @certjs/api && npm run typecheck -w @certjs/worker && npm run typecheck -w @certjs/db && npm run typecheck -w @certjs/queue && npm run typecheck -w @certjs/core && npm run typecheck -w @certjs/storage-contract && npm run typecheck -w @certjs/storage-s3 && npm run typecheck -w @certjs/storage"
     },
     "dependencies": {
+        "@google/genai": "^3.9.0",
         "archiver": "^8.0.0",
         "bullmq": "^5.72.1",
         "drizzle-orm": "^0.45.1",

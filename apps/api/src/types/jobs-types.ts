@@ -8,7 +8,8 @@ export type PlaygroundPreviewInput = {
 export type CreateJobParams = {
     userId: string;
     templateId: string;
-    recipients: Entry[];
+    recipients?: Entry[];
+    datasetRef?: string;
     idempotencyKey: string;
     semantics: Semantics;
 };

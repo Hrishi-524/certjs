@@ -10,6 +10,7 @@ import fetchFileBuffer from "#app/utils/fetch-file-buffer"
 import{ renderCertificate} from "@certjs/core/render-engine"
 import { storage } from "@certjs/storage";
 import { validate } from "./validate.service.js";
+import { getDatasetForUser } from "#app/services/ai/dataset-store";
 import type { JobSemantics } from "@certjs/db/types";
 
 /** Determine whether a batch job requires ZIP creation (dashboard persistence or batch-scoped delivery). */
@@ -62,13 +63,24 @@ export async function createBatchJobService(params: CreateJobParams) {
         }
     }
 
-    // 5. Load Placeholders
+    // 5. Resolve recipients (inline or via datasetRef) & Load Placeholders
+    const resolvedRecipients =
+        params.recipients && params.recipients.length > 0
+            ? params.recipients
+            : params.datasetRef
+              ? (await getDatasetForUser(params.datasetRef, params.userId)).rows
+              : [];
+
+    if (resolvedRecipients.length === 0) {
+        throw new BadRequestError("No recipients provided");
+    }
+
     const placeholdersList = await db.select().from(placeholders).where(
         eq(placeholders.templateId, template.id)
     )
 
     // 6. Validate data
-    const validationResult: ValidationResult = validate(params.recipients, params.semantics, placeholdersList);
+    const validationResult: ValidationResult = validate(resolvedRecipients, params.semantics, placeholdersList);
 
     const fileterdRecipients = validationResult.sanitizedData;
 
@@ -88,6 +100,11 @@ export async function createBatchJobService(params: CreateJobParams) {
             processedCount: 0,
             semantics: params.semantics
         }).returning()
+
+        console.log(
+            "DEBUG: Persisted job semantics:",
+            JSON.stringify(job.semantics, null, 2)
+        );
 
         // 8. Create Document Rows - Child Job (document in bullmq job)
         const documentsList = fileterdRecipients.map(recipient => ({
